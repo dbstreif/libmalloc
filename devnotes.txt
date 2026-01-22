@@ -1,0 +1,12 @@
+Malloc:
+1. First time malloc is called, alloc a 64k segment for partitioning and delegating memory using sbrk.
+2. In the case of running out of memory (check last alloced region's header by calling sbrk(0) to find the loc of the brk ptr), alloc another 64k segment for partitioning using sbrk(intptr_t).
+
+Header struct:
+
+typedef struct {
+    int loc;
+    size_t size;
+} Header;
+
+3. This procedure only applies if requirements 1 and 2 are satisfied. Upon malloc, call sbrk(0) to find the loc of the brk ptr. Decrement brk ptr by 16B until 
