@@ -168,9 +168,11 @@ static void return_to_papa() {
         slast->next = NULL;
     }
 
-    if (last->free && slast == NULL) {
-        res = brk((void *)last);
-        head_list = NULL;
+    if (last->free && slast == NULL && last_size > PAGE_SIZE) {
+        // Trims the last block to PAGE_SIZE rather than returning everything to OS
+        last->size = PAGE_SIZE;
+        void *trim_addr = (void *)((char *)last + last->size);
+        res = brk((void *)trim_addr);
     }
 
     if (res == 0) printd("return_to_papa: Set brk to %p, returned %zu bytes back to papa Operating System\n", ptr, last_size);
@@ -188,7 +190,7 @@ static Header *merge(Header *a, Header *b) {
     }
 
     // Calculate new chunk size
-    size_t new_chunk_size = a->size + b->size;
+    size_t new_chunk_size = a->size + b->size + sizeof(Header);
 
     if (a->next == b) {
         a->size = new_chunk_size; 
@@ -202,39 +204,8 @@ static Header *merge(Header *a, Header *b) {
     return a;
 }
 
-// TODO: Change to coalesce globally
-// Why? Because with a SLL head_list, worst case local coalesce is O(n^2) while a global coalesce is always O(n)
-// Ex.
-/*
-(gdb) walk
-Header 0x55555555a000 user_addr=0x55555555a020 size=320 free=1 next=0x55555555a180
-Header 0x55555555a180 user_addr=0x55555555a1a0 size=1008 free=0 next=0x55555555a590
-Header 0x55555555a590 user_addr=0x55555555a5b0 size=81920 free=0 next=(nil)
-(gdb) n
-find_begin_chunk: Found starting header 0x55555555a590 for given ptr 0x55555555a5b0
-coalesce: Coalesced 0 chunks
-MALLOC: free(0x55555555a5b0)
-67          free(a3);
-(gdb) n
-find_begin_chunk: Found starting header 0x55555555a180 for given ptr 0x55555555a1a0
-merge: Merged chunks 0x55555555a000 and 0x55555555a180 for total size of 1328
-merge: Merged chunks 0x55555555a180 and 0x55555555a590 for total size of 82928
-coalesce: Coalesced 2 chunks
-return_to_papa: Set brk to 0x55555555a590, returned 81920 bytes back to papa Operating System
-MALLOC: free(0x55555555a1a0)
-69          return 0;
-(gdb) walk
-Header 0x55555555a000 user_addr=0x55555555a020 size=1328 free=1 next=(nil)
-(gdb) n
-70      }
-(gdb) n
-__libc_start_call_main (main=main@entry=0x555555555249 <main>, argc=argc@entry=1, argv=argv@entry=0x7fffffffdd68) at ../sysdeps/nptl/libc_start_call_main.h:74
-74      ../sysdeps/nptl/libc_start_call_main.h: No such file or directory.
-(gdb) walk
-Header 0x55555555a000 user_addr=0x55555555a020 size=1328 free=1 next=(nil)
-(gdb) 
-*/
 // Coalesce across entire head_list
+// Global. Why? Because with a SLL head_list, worst case local coalesce is O(n^2) while a global coalesce is always O(n)
 static int coalesce() {
     Header *prev = NULL;
     Header *cur = head_list;
@@ -342,18 +313,24 @@ int printb(int caller, int *ptr, size_t size, size_t nmemb) {
 
 // Master reallocation function
 void *master_realloc(void *ptr, size_t size) {
-    if (ptr == NULL) return NULL;
-
     if (size == 0) {
         master_free(ptr);
+        printd("master_realloc: Returned NULL for ptr %p and size %zu\n", ptr, size);
         return NULL;
     }
 
     // Operate under assumption that size is aligned
     size = align_up(size);
 
+    if (ptr == NULL) {
+        return master_alloc(size);
+    }
+
     Header *found = find_begin_chunk(ptr);
-    if (found == NULL) return NULL;
+    if (found == NULL) {
+        printd("master_realloc: Returned NULL for ptr %p on find chunk operation\n", ptr);
+        return NULL;
+    }
 
     // Attempt in-place expansion first
     // No backward expansion because the complexity isn't worth the extra space acquisition

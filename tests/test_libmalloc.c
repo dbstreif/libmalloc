@@ -1,5 +1,6 @@
 #include "../malloc.h"
 #include <assert.h>
+#include <stdio.h>
 
 /*
 int test_printb1() {
@@ -55,16 +56,14 @@ int main() {
     // printf("Printb3 returned with: %d\n", test_printb3());
     // printf("Printb4 returned with: %d\n", test_printb4());
     // printf("Printb5 returned with: %d\n", test_printb5());
+
+    for (int i=0;i<200000;i++){
+        char *p = malloc(60);
+        if(!p){ puts("NULL"); return 1; }
+        p[0]='x';
+        free(p);
+    }
+    puts("ok");
     
-    void *a1 = malloc(100);
-    void *a2 = malloc(200);
-    void *a3 = malloc(1000);
-    void *a4 = malloc(80 * 1024);
-
-    free(a2);
-    free(a1);
-    free(a4);
-    free(a3);
-
     return 0;
 }

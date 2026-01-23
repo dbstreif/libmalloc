@@ -23,11 +23,11 @@ $(SHARED): $(LIB_OBJS)
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(TEST): $(TEST_OBJS) $(LIB_OBJS) $(LIB)
-	$(CC) $(TEST_OBJS) $(LDFLAGS) $(LDLIBS) -o $@
-
 tests/%.o: tests/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
+
+$(TEST): $(TEST_OBJS) $(LIB_OBJS) $(LIB)
+	$(CC) $(TEST_OBJS) $(LDFLAGS) $(LDLIBS) -o $@
 
 test: $(TEST)
 	DEBUG_MALLOC=2 ./$(TEST)
