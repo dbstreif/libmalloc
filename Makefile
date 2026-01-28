@@ -4,12 +4,13 @@ CFLAGS += -Wall -g -O0 -fno-omit-frame-pointer -fpic -fno-builtin-malloc -fno-bu
 LDFLAGS = -L.
 LDLIBS = -Wl,-Bstatic -lmalloc -Wl,-Bdynamic
 
-LIB_OBJS = malloc.o alloc_helpers.o
+LIB_OBJS = malloc.o
 
 LIB = libmalloc.a
 SHARED = libmalloc.so
 
 TEST = tests/test_libmalloc
+TESTFLAGS += -fsanitize=alignment -lubsan -Wcast-align -Wpadded -march=native -mavx
 TEST_OBJS = tests/test_libmalloc.o
 
 all: $(LIB) $(SHARED)
@@ -24,13 +25,13 @@ $(SHARED): $(LIB_OBJS)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 tests/%.o: tests/%.c
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) $(TESTFLAGS) -c $< -o $@
 
 $(TEST): $(TEST_OBJS) $(LIB_OBJS) $(LIB)
 	$(CC) $(TEST_OBJS) $(LDFLAGS) $(LDLIBS) -o $@
 
 test: $(TEST)
-	DEBUG_MALLOC=2 ./$(TEST)
+	$(ARGS) ./$(TEST)
 
 clean:
 	rm -rf $(LIB_OBJS) $(TEST_OBJS) *~ TAGS core $(LIB) $(SHARED) $(TEST)
